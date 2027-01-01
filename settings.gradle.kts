@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "MangaLens"
 include(":app")
+include(":inference")

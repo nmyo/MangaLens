@@ -66,7 +66,8 @@ private fun Home(context: Context) {
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("漫画镜", style = MaterialTheme.typography.headlineLarge)
-            Text("MangaLens  /  0.1 开发版", color = MaterialTheme.colorScheme.primary)
+            Text("MangaLens  /  0.2 开发版", color = MaterialTheme.colorScheme.primary)
+            TranslationPanel(context)
             Button(onClick = { picker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (page == null) "打开本地漫画图片" else "选择另一页")
             }
@@ -75,7 +76,7 @@ private fun Home(context: Context) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("离线模型", style = MaterialTheme.typography.titleLarge)
                     Text("日译中  ·  NanoSakura 0.3B INT8\n漫画识别  ·  PP-OCRv6-Manga FP32")
-                    Text("本版仅支持预览与文件校验，尚未接入识别和翻译。")
+                    Text("图片目前仅支持预览，尚未接入 OCR。")
                     Text(status, color = MaterialTheme.colorScheme.primary)
                     OutlinedButton(enabled = !checking, onClick = {
                         checking = true

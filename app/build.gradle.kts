@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.nmyo.mangalens"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        versionCode = 2
+        versionName = "0.2.0-dev"
     }
     buildFeatures { compose = true }
     androidResources { noCompress += "onnx" }
@@ -32,6 +32,8 @@ val prepareModels by tasks.registering(Exec::class) {
 tasks.named("preBuild") { dependsOn(prepareModels) }
 
 dependencies {
+    implementation(project(":inference"))
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")

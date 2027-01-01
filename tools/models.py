@@ -1,4 +1,5 @@
 """Fetch pinned model files or verify the exact bytes inside a built APK."""
+import struct
 import hashlib
 import json
 import subprocess
@@ -32,6 +33,28 @@ def valid(path, size, digest):
         return hashlib.file_digest(stream, 'sha256').hexdigest() == digest
 
 
+def tokenizer_table():
+    config = json.loads((ROOT / 'sakura/i8/config.json').read_bytes())
+    expected = dict(dec_layers=12, conv_kernel=4, conv_dim=1792, n_ssm_heads=24,
+                    d_state=128, ssm_head_dim=64, bos_token_id=1, eos_token_id=2)
+    if not expected.items() <= config.items():
+        raise ValueError('Unsupported decoder layout')
+    model = json.loads((ROOT / 'sakura/tokenizer.json').read_bytes())['model']
+    vocab = model['vocab']
+    direct = [*range(33, 127), *range(161, 173), *range(174, 256)]
+    inverse = {chr(i): i for i in direct}
+    inverse.update({chr(256 + n): i for n, i in enumerate(i for i in range(256) if i not in direct)})
+    data = bytearray()
+    for piece in sorted(vocab, key=vocab.get):
+        raw = bytes(inverse[c] for c in piece)
+        data.append(len(raw))
+        data.extend(raw)
+    data.extend(struct.pack('>I', len(model['merges'])))
+    for a, b in model['merges']:
+        data.extend(struct.pack('>HHH', vocab[a], vocab[b], vocab[a+b]))
+    return data
+
+
 def prepare():
     for name, expected in FILES.items():
         dest = ROOT / name
@@ -47,12 +70,15 @@ def prepare():
         if not valid(temp, *expected):
             raise ValueError(f'Invalid size or SHA-256: {name}')
         temp.replace(dest)
+    (ROOT / 'sakura/tokens.bin').write_bytes(tokenizer_table())
     (ROOT / 'index.json').write_bytes(INDEX)
 
 
 def verify(apk):
     with ZipFile(apk) as archive:
         prefix = 'assets/models/'
+        if archive.read(prefix + 'sakura/tokens.bin') != tokenizer_table():
+            raise ValueError('Invalid compiled tokenizer')
         if archive.read(prefix + 'index.json') != INDEX:
             raise ValueError('Wrong model manifest')
         for name, (size, digest) in FILES.items():
