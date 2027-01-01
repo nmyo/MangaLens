@@ -1,31 +1,36 @@
 # MangaLens · 漫画镜
 
-面向 Android 的离线日中翻译应用，重点是漫画对白识别、翻译和中文嵌字。计划同时支持纯文本、轻小说和字幕文件。
+Android 10+ 离线漫画翻译应用，使用 Kotlin、Jetpack Compose 和 Material 3。
 
-**当前状态：项目初始化。** 尚无可安装 APK，以下是开发计划，不是已支持的功能。
+**0.1 开发版**：从系统文件选择器打开单张漫画图片，缩放预览，按需校验内置模型。当前没有接入推理引擎，校验成功不代表可以翻译或识别。应用不请求网络和全盘存储权限。
 
-## 离线约定
+## 获取测试 APK
 
-- 标准版计划内置 PP-OCRv6-Manga FP32（约 23.23 MB），首次启用翻译时下载并校验 NanoSakura 0.3B INT8（约 296.21 MB）。此后 OCR 和翻译均在本地运行。
-- 原图、文本和翻译历史保留在设备上，不依赖云端翻译 API，不要求注册。
-- 字幕仅处理文件，不做视频播放、实时识别或字幕烧录。
+在 [GitHub Actions](https://github.com/nmyo/MangaLens/actions/workflows/android.yml) 选择成功的运行，下载 `MangaLens-offline-debug`，解压得到 APK 和 `SHA256SUMS`。产物保留 7 天。仅用于内部开发测试；不同运行生成的调试签名可能不同，不能保证覆盖安装。
 
-## 开发顺序
+手机不需要另行下载模型。打开应用后点击「校验内置文件」，再选择一张本地图片检查预览。可在首次启动前开启飞行模式复测。
 
-1. **离线文本翻译**：使用 Kotlin、Jetpack Compose 和 Material 3 建立 Android 工程，分离模型管理与推理接口。先验证日语 → 简体中文，保存本地翻译历史。
-2. **漫画 OCR**：导入图片，用 [PP-OCRv6-Manga](https://huggingface.co/neavo/PP-OCRv6-Manga) 和 ONNX Runtime Android 验证检测、识别、坐标还原和竖排效果，允许校对原文。
-3. **漫画嵌字**：翻译对白，使用 OpenCV 处理背景、Android Canvas 排版，按原图分辨率导出。
-4. **轻小说**：按章节和段落处理 TXT、EPUB，结合人物词典及术语表导出译文。
-5. **字幕**：处理 SRT、ASS，保留时间轴和样式，导出单语或双语字幕。
-6. **扩展**：独立验证中译日模型、替代 OCR 和硬件加速。分发前逐项核查权重、分词器与上游许可。
+## 构建流程
 
-## 首个验收目标
+推送 Android 工程或构建脚本到 `main` 会触发构建，也可手动运行工作流。Gradle 在 `preBuild` 调用 [tools/models.py](tools/models.py)，从 Hugging Face 的固定提交获取以下文件：
 
-先在 ARM64 真机使用 ONNX Runtime Android 的 CPU 后端验证 [NanoSakura 0.3B INT8](https://huggingface.co/telecomadm1145/NanoSakura-0.3B-Onnx/tree/main/i8)，以[作者的参考实现](https://github.com/telecomadm1145/NanoSakura)核对输出。
+| 模型 | 内容 | 文件合计 | 上游标注 |
+| --- | --- | ---: | --- |
+| [NanoSakura 0.3B INT8](https://huggingface.co/telecomadm1145/NanoSakura-0.3B-Onnx/tree/a46f2ed2dd1b8a601f0d8f5cb381804e745fae72) | 编码器、交叉注意力、单步解码器、配置和分词器 | 296.21 MB | MIT |
+| [PP-OCRv6-Manga FP32](https://huggingface.co/neavo/PP-OCRv6-Manga/tree/851eb0e498007ca66420b410e102f5107416b8f6) | 检测、识别和字典 | 23.23 MB | Apache-2.0 |
 
-- [ ] 建立参考推理结果，核对分词、EOS、解码状态和交叉注意力。
-- [ ] 在 Android 真机上完成模型下载、校验、加载及释放。
-- [ ] 开启飞行模式并冷启动，翻译日文样例，对照参考结果检查漏译、语气和术语。
-- [ ] 记录设备、模型版本、加载耗时、翻译耗时、峰值内存与连续运行稳定性。
+模型总计 319,442,200 字节，不含应用和许可文件。权重不提交到 Git。缓存命中仍检查文件大小和 SHA-256。构建后重新打开 APK，逐项验证 `assets/models/` 文件，确保 ONNX 未压缩；失败则不上传。正式分发前需核查权重、分词器和上游许可及声明。
 
-漫画翻译流程跑通后，再独立转换并评测 [NanoSakura 2.2](https://huggingface.co/telecomadm1145/NanoSakura-2.2-0.2B)。它与 0.3B 的解码器层数不同，不能直接沿用缓存配置。两款模型均未通过本项目真机验收。
+本地复现：JDK 17、Gradle 8.13、Android SDK 36、Python 3.11+ 和 curl。首次构建需要网络。
+
+```sh
+gradle :app:assembleDebug
+python3 tools/models.py app/build/outputs/apk/debug/app-debug.apk
+```
+
+## 后续验收
+
+1. 接入 ONNX Runtime Android CPU 后端，按[作者参考实现](https://github.com/telecomadm1145/NanoSakura)核对分词、EOS、解码状态和译文。飞行模式冷启动，记录耗时、峰值内存及连续翻译稳定性。
+2. 验证漫画检测、竖排识别、坐标还原和人工校对，再用 OpenCV 与 Android Canvas 实现背景修复、中文嵌字和导出。
+3. 独立转换并评测 NanoSakura 2.2，不能沿用 0.3B 的解码器层数和缓存配置。
+4. 扩展 TXT、EPUB 小说及 SRT、ASS 字幕文件翻译，保留段落、时间轴和样式。后续独立验证中译日模型。

@@ -4,7 +4,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
 }
 
+kotlin { jvmToolchain(17) }
+
 android {
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     namespace = "io.github.nmyo.mangalens"
     compileSdk = 36
     defaultConfig {
